@@ -62,7 +62,7 @@ const BLANK = {
   type: "job", name: "", pi: "", org: "", role: "", location: "",
   status: "interested", priority: "medium", fit: 0,
   link: "", appliedDate: "", deadline: "", angle: "",
-  projects: [], contacts: [], outreach: [], draftEmail: "", tags: [], notes: "",
+  projects: [], contacts: [], outreach: [], emailTo: "", emailSubject: "", draftEmail: "", tags: [], notes: "",
 };
 
 /* ---------- shared styles ---------- */
@@ -241,6 +241,73 @@ function QuickActions({ e, onSet, onUndo, pending, size = "sm" }) {
   );
 }
 
+/* ---------- drafted email ---------- */
+function EmailDraft({ e }) {
+  const to = e.emailTo || "";
+  const subject = e.emailSubject || "";
+  const body = e.draftEmail || "";
+  const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const row = (k, v, copy) => (
+    <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+      <span style={{ fontFamily: T.mono, fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: "0.05em", width: 64 }}>{k}</span>
+      <span style={{ fontFamily: T.body, fontSize: 14, color: T.ink, flex: 1, minWidth: 0 }}>{v || "—"}</span>
+      {v && copy && <CopyButton text={v} />}
+    </div>
+  );
+  return (
+    <Field label="Email to send">
+      <div style={{ border: `1px solid ${T.ruleStrong}`, borderRadius: T.radius, padding: "14px 16px", background: T.bg2, display: "grid", gap: 10 }}>
+        {row("To", to, true)}
+        {row("Subject", subject, true)}
+        <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+          <div style={{ flex: 1, minWidth: 0 }}><Mono>{body}</Mono></div>
+          <CopyButton text={body} />
+        </div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <a href={gmail} target="_blank" rel="noreferrer" style={{ ...btn("solid"), textDecoration: "none" }}>Open in Gmail</a>
+          <a href={mailto} style={{ ...btn("ghost"), textDecoration: "none" }}>Open in Mail app</a>
+          {e.emailConfidence && <span style={{ fontFamily: T.mono, fontSize: 11.5, color: T.faint }}>confidence: {e.emailConfidence}</span>}
+        </div>
+        {e.emailNotes && (
+          <div style={{ borderTop: `1px solid ${T.rule}`, paddingTop: 10 }}>
+            <div style={{ fontFamily: T.mono, fontSize: 11, color: T.accent2, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>Check before sending</div>
+            <P>{e.emailNotes}</P>
+          </div>
+        )}
+        {e.emailInterests?.length > 0 && (
+          <details style={{ borderTop: `1px solid ${T.rule}`, paddingTop: 8 }}>
+            <summary style={{ cursor: "pointer", fontFamily: T.display, fontSize: 14, fontWeight: 600 }}>Points of interest ({e.emailInterests.length})</summary>
+            <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontFamily: T.body, fontSize: 13.5, lineHeight: 1.65, color: T.dim }}>
+              {e.emailInterests.map((x, i) => <li key={i}>{x}</li>)}
+            </ul>
+          </details>
+        )}
+        {e.emailPapers?.length > 0 && (
+          <details style={{ borderTop: `1px solid ${T.rule}`, paddingTop: 8 }}>
+            <summary style={{ cursor: "pointer", fontFamily: T.display, fontSize: 14, fontWeight: 600 }}>Papers checked ({e.emailPapers.length})</summary>
+            <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
+              {e.emailPapers.map((p, i) => (
+                <div key={i}>
+                  <div style={{ fontFamily: T.body, fontSize: 14, color: T.ink }}>
+                    {p.url ? <a href={p.url} target="_blank" rel="noreferrer" style={linkStyle}>{p.title}</a> : p.title}
+                  </div>
+                  <div style={{ fontFamily: T.mono, fontSize: 11.5, color: T.faint }}>{[p.venue, p.year, p.read && `read: ${p.read}`].filter(Boolean).join(" · ")}</div>
+                  {p.key_points?.length > 0 && (
+                    <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontFamily: T.body, fontSize: 13, lineHeight: 1.6, color: T.dim }}>
+                      {p.key_points.map((k, j) => <li key={j}>{k}</li>)}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+    </Field>
+  );
+}
+
 /* ---------- detail panel (modal) ---------- */
 function Detail({ e, onClose, onEdit, onDelete, onSet, onUndo, pending }) {
   useEffect(() => {
@@ -353,7 +420,7 @@ function Detail({ e, onClose, onEdit, onDelete, onSet, onUndo, pending }) {
             </div>
           </Field>
         )}
-        {e.draftEmail && <Field label="Email I can send"><Mono>{e.draftEmail}</Mono></Field>}
+        {e.draftEmail && <EmailDraft e={e} />}
         {e.notes && <Field label="Notes"><P>{e.notes}</P></Field>}
         {e.projects?.length > 0 && (
           <Field label="Projects to show fit">
@@ -422,6 +489,7 @@ function EntryCard({ e, onOpen, onSet, onUndo, pending }) {
         {e.outreachRank != null && <span>outreach #{e.outreachRank}</span>}
         {e.priority && <span>{e.priority}</span>}
         {hasPostingLead(e) && <span style={{ color: T.accent }}>posting</span>}
+        {e.draftEmail && <span style={{ color: T.green }}>email ready</span>}
         {e.appliedDate && <span>applied {e.appliedDate}</span>}
         {(e.flags || []).length > 0 && <span style={{ color: T.accent }}>⚑ {e.flags.length}</span>}
       </div>
@@ -475,6 +543,7 @@ function Table({ rows, sort, setSort, onOpen, onSet, onUndo, pendingIds }) {
                 <div style={{ fontFamily: T.display, fontSize: 14.5, fontWeight: 600, color: T.ink }}>
                   {e.name}{(e.flags || []).length > 0 && <span title={e.flags.join("; ")} style={{ color: T.accent, marginLeft: 6 }}>⚑</span>}
                   {hasPostingLead(e) && <span title="Vacancy notes mention a specific posting" style={{ fontFamily: T.mono, fontSize: 10, color: T.accent, border: `1px solid ${T.accent}`, borderRadius: 3, padding: "1px 5px", marginLeft: 8, verticalAlign: "middle" }}>POSTING</span>}
+                  {e.draftEmail && <span title="Drafted email ready to send" style={{ fontFamily: T.mono, fontSize: 10, color: T.green, border: `1px solid ${T.green}`, borderRadius: 3, padding: "1px 5px", marginLeft: 8, verticalAlign: "middle" }}>EMAIL</span>}
                 </div>
                 <div style={{ fontFamily: T.body, fontSize: 12.5, color: T.dim }}>{[e.pi, e.type === "job" ? e.role : null].filter(Boolean).join(" · ")}</div>
               </td>
@@ -646,7 +715,11 @@ function EntryForm({ initial, onCancel, onSave, saving }) {
             </div>
           </div>
 
-          <div><label style={labelStyle}>Email I can send</label><textarea style={{ ...inputStyle, minHeight: 100, resize: "vertical" }} value={f.draftEmail} onChange={(e) => set("draftEmail", e.target.value)} /></div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 10 }}>
+            <div><label style={labelStyle}>Email to</label><input style={inputStyle} value={f.emailTo || ""} onChange={(e) => set("emailTo", e.target.value)} /></div>
+            <div><label style={labelStyle}>Subject</label><input style={inputStyle} value={f.emailSubject || ""} onChange={(e) => set("emailSubject", e.target.value)} /></div>
+          </div>
+          <div><label style={labelStyle}>Email body</label><textarea style={{ ...inputStyle, minHeight: 260, resize: "vertical" }} value={f.draftEmail} onChange={(e) => set("draftEmail", e.target.value)} /></div>
           <div><label style={labelStyle}>Notes</label><textarea style={{ ...inputStyle, minHeight: 64, resize: "vertical" }} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></div>
           {initial?.sections?.length > 0 && (
             <p style={{ fontFamily: T.mono, fontSize: 11.5, color: T.faint, margin: 0 }}>The imported research notes and sources are kept as-is when you save.</p>
@@ -705,6 +778,7 @@ export default function Atlas() {
   const [priority, setPriority] = useState("all");
   const [minScore, setMinScore] = useState(0);
   const [postingOnly, setPostingOnly] = useState(false);
+  const [emailOnly, setEmailOnly] = useState(false);
   const [sort, setSort] = useState({ key: "fitScore", dir: "desc" });
   const [view, setView] = useState("table");
   const [openId, setOpenId] = useState(null);
@@ -816,6 +890,7 @@ export default function Atlas() {
         if (priority !== "all" && e.priority !== priority) return false;
         if (minScore > 0 && !((e.fitScore ?? -1) >= minScore)) return false;
         if (postingOnly && !hasPostingLead(e)) return false;
+        if (emailOnly && !e.draftEmail) return false;
         if (terms.length) { const h = hay.get(e) || ""; if (!terms.every((t) => h.includes(t))) return false; }
         return true;
       })
@@ -825,11 +900,11 @@ export default function Atlas() {
         if (va > vb) return 1 * mul;
         return (a.name || "").localeCompare(b.name || "");
       });
-  }, [data.entries, hay, q, type, status, org, priority, minScore, postingOnly, sort]);
+  }, [data.entries, hay, q, type, status, org, priority, minScore, postingOnly, emailOnly, sort]);
 
   const open = openId ? data.entries.find((e) => (e.id || e.name) === openId) : null;
-  const filtersOn = type !== "all" || status !== "all" || org !== "all" || priority !== "all" || minScore > 0 || postingOnly || q;
-  const reset = () => { setType("all"); setStatus("all"); setOrg("all"); setPriority("all"); setMinScore(0); setPostingOnly(false); setQ(""); };
+  const filtersOn = type !== "all" || status !== "all" || org !== "all" || priority !== "all" || minScore > 0 || postingOnly || emailOnly || q;
+  const reset = () => { setType("all"); setStatus("all"); setOrg("all"); setPriority("all"); setMinScore(0); setPostingOnly(false); setEmailOnly(false); setQ(""); };
 
   const chip = (active) => ({
     fontFamily: T.mono, fontSize: 12, letterSpacing: "0.03em", padding: "7px 12px", borderRadius: 999,
@@ -903,6 +978,7 @@ export default function Atlas() {
             <input type="range" min="0" max="90" step="5" value={minScore} onChange={(e) => setMinScore(Number(e.target.value))} style={{ accentColor: T.accent, width: 120 }} />
           </label>
           <button style={chip(postingOnly)} onClick={() => setPostingOnly((v) => !v)} title="Vacancy or hiring notes mention a specific ad or requisition (text match; always verify)">Mentions a posting</button>
+          <button style={chip(emailOnly)} onClick={() => setEmailOnly((v) => !v)} title="Entries with a drafted email ready to send">Email drafted</button>
           {filtersOn && <button style={{ ...btn("ghost"), padding: "6px 10px", fontSize: 11.5 }} onClick={reset}>Clear filters</button>}
           <span style={{ flex: 1 }} />
           <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontFamily: T.mono, fontSize: 12, color: T.dim }}>
